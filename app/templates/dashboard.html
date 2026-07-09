@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Overview · moneybox{% endblock %}
+{% block main_class %}flush{% endblock %}
+{% block content %}
+{% set MON = ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'] %}
+{% set over = budgets|selectattr('state','equalto','over')|list|length %}
+{% set nvals = nw_trend|map(attribute='net')|list %}
+{% set nw_prev = nvals[-2] if nvals|length > 1 else 0 %}
+{% set nw_cur = nvals[-1] if nvals else 0 %}
+{% set nw_delta = ((100*(nw_cur-nw_prev)/nw_prev)|round(1)) if nw_prev else 0 %}
+{% set dt_amt = dues_today|sum(attribute='amount') %}
+
+<div class="metabar">
+  <div class="t">Overview <span>{{ today_h if is_current else (MON[month[5:7]|int] ~ ' ' ~ month[:4]) }}</span></div>
+  <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
+    <div class="health">
+      <b><span class="d {{ 'red' if over else 'green' }}"></span> {{ over }} budget{{ 's' if over != 1 }} over</b>
+      <b><span class="d {{ 'amber' if dues_today else 'green' }}"></span> {{ dues_today|length }} due today</b>
+      {% if nw_prev %}<b><span class="d {{ 'green' if nw_delta >= 0 else 'red' }}"></span> net worth {{ 'up' if nw_delta >= 0 else 'down' }} {{ nw_delta|abs }}%</b>{% endif %}
+    </div>
+    <form method="get" action="/" class="filters" style="margin:0">
+      <input type="month" name="month" value="{{ month }}" onchange="this.form.submit()" aria-label="Overview month">
+      {% if not is_current %}<a class="btn ghost sm" href="/">This month</a>{% endif %}
+    </form>
+  </div>
+</div>
+
+{% if away_items and is_current %}
+<div class="pad">
+  <div class="away">
+    <strong>Since you were away{% if away_days %} ({{ away_days }} day{{ 's' if away_days != 1 }}){% endif %}:</strong>
+    <ul>{% for item in away_items %}<li>{{ item }}</li>{% endfor %}</ul>
+  </div>
+</div>
+{% endif %}
+
+{% set sr_vals = sr_trend|map(attribute='rate')|map('default', 0, true)|list %}
+<div class="cashflow">
+  {% if cashflow.earned %}
+  <div class="cf-flow">
+    <div class="klbl">Cashflow · {{ MON[month[5:7]|int] }}</div>
+    <div class="cf-line">
+      <span>Earned <b class="pos">₹{{ cashflow.earned|inr }}</b></span>
+      <span class="cf-sep"></span>
+      <span>Spent <b>₹{{ cashflow.spent|inr }}</b></span>
+      <span class="cf-sep"></span>
+      <span>Left <b class="{{ 'pos' if cashflow.left >= 0 else 'neg' }}">₹{{ cashflow.left|inr }}</b></span>
+    </div>
+    {{ ui.miniprog(cashflow.pct_spent, 'over' if cashflow.pct_spent > 100 else '') }}
+    <div class="kfoot">{{ cashflow.pct_spent }}% of income spent</div>
+  </div>
+  <div class="cf-rate">
+    <div class="klbl">Savings rate · 6mo</div>
+    <div class="kval {{ 'pos' if cashflow.savings_rate >= 0 else 'neg' }}">{{ cashflow.savings_rate }}%</div>
+    {{ ui.sparkline(sr_vals, 'sr') }}
+  </div>
+  {% else %}
+  <div class="cf-empty">
+    <div class="klbl">Cashflow · {{ MON[month[5:7]|int] }}</div>
+    <p>No income logged this month. <a class="link" href="/income">Add your salary</a> to see earned vs spent and your savings rate.</p>
+  </div>
+  {% endif %}
+</div>
+
+<div class="kpistrip">
+  <div style="--i:0">
+    <div class="klbl">Spent · {{ MON[month[5:7]|int] }}
+      {%- if delta_pct is not none %} <span class="trend {{ 'up' if delta_pct > 0 else 'down' }}"><span aria-hidden="true">{{ '▲' if delta_pct > 0 else '▼' }}</span> {{ delta_pct|abs }}%</span>{% endif %}</div>
+    <div class="kval">₹{{ spent|inr }}</div>
+    {{ ui.sparkbars(spend_trend|map(attribute='total')|list, on=1) }}
+  </div>
+  <div style="--i:1">
+    <div class="klbl">Dues · 14d</div>
+    <div class="kval">₹{{ dues_total|inr_short }}</div>
+    <div class="kfoot">{{ dues|length }} item{{ 's' if dues|length != 1 }}{% if dues_today %} · <span class="neg">{{ dues_today|length }} due today</span>{% endif %}</div>
+    {{ ui.miniprog((100*dt_amt/dues_total)|round if dues_total else 0) }}
+  </div>
+  <div style="--i:2">
+    <div class="klbl">Loans o/s</div>
+    <div class="kval">₹{{ loan_out|inr_short }}</div>
+    <div class="kfoot">{{ loans_count }} active · {{ loan_repaid_pct }}% repaid</div>
+    {{ ui.miniprog(loan_repaid_pct) }}
+  </div>
+  <div style="--i:3">
+    <div class="klbl">Net worth
+      {#- NOTE: classes are intentionally inverted here. For net worth, UP is good
+         (green) and DOWN is bad (red), the opposite of spending, so a rising net
+         worth uses the `.trend.down` (green) class. Do not "fix" this to match. #}
+      {%- if nw_prev %} <span class="trend {{ 'down' if nw_delta >= 0 else 'up' }}"><span aria-hidden="true">{{ '▲' if nw_delta >= 0 else '▼' }}</span> {{ nw_delta|abs }}%</span>{% endif %}</div>
+    <div class="kval">₹{{ nw.net|inr_short }}</div>
+    {{ ui.sparkline(nvals) }}
+    <div class="kfoot" title="Net worth for months before you recorded asset values is reconstructed and approximate. Loan balances are exact.">early months approx</div>
+  </div>
+  <div style="--i:4">
+    <div class="klbl">Subs · mo</div>
+    <div class="kval">₹{{ subs_total|inr }}</div>
+    <div class="kfoot">{{ subs|length }} active{% if subs_next %} · next {{ subs_next.strftime('%d %b') }}{% endif %}</div>
+    {{ ui.miniprog((100*subs_total/spent)|round if spent else 0) }}
+  </div>
+</div>
+
+<div class="panes">
+  <section style="--i:0">
+    <div class="shead"><span class="st">Spend by category</span><a class="sr" href="/reports">full report ›</a></div>
+    {% if cats %}{% for name, amt in cats %}{{ ui.catbar(name, amt, cat_max) }}{% endfor %}
+    {% else %}<div class="empty">No expenses yet this month. Use "+ Expense" to log your first one.</div>{% endif %}
+  </section>
+
+  <section style="--i:1">
+    <div class="shead"><span class="st">Recent expenses</span><a class="sr" href="/expenses">view all ›</a></div>
+    {% if recent %}<div class="list">
+      {% for e in recent %}
+      <div class="row">{{ ui.monogram(e.description) }}
+        <div class="rmid"><div class="nm">{{ e.description }}</div>
+          <div class="mt">{{ e.date[8:10] }} {{ MON[e.date[5:7]|int] }}<span class="dotsep"></span>{{ e.method }}{% if e.auto %}<span class="mchip">AUTO</span>{% endif %}</div></div>
+        <div class="tr"><span class="amt">₹{{ e.amount|inr }}</span></div>
+      </div>
+      {% endfor %}
+    </div>{% else %}<div class="empty">Nothing logged yet.</div>{% endif %}
+  </section>
+
+  <section style="--i:2">
+    <div class="shead"><span class="st">Upcoming dues</span><span class="sr">next 14d</span></div>
+    {% if dues %}<div class="list">
+      {% for d in dues %}
+      {% set days = (d.date - d.date.today()).days %}
+      <div class="row">{{ ui.monogram(d.name) }}
+        <div class="rmid"><div class="nm">{{ d.name }}</div>
+          <div class="mt">{{ d.detail }}<span class="dotsep"></span>{{ d.date.strftime('%d %b') }}</div></div>
+        <div class="tr"><span class="amt">₹{{ d.amount|inr }}</span>
+          <span class="chip {{ 'today' if days <= 0 else 'soon' if days <= 5 else 'ok' }}">{{ 'today' if days <= 0 else '%dd'|format(days) }}</span></div>
+      </div>
+      {% endfor %}
+    </div>{% else %}<div class="empty">Nothing due in the next 14 days.</div>{% endif %}
+  </section>
+
+  <section style="--i:3">
+    <div class="shead"><span class="st">Budgets · {{ MON[month[5:7]|int] }}</span><a class="sr" href="/budgets">manage ›</a></div>
+    {% if budgets %}{% for b in budgets %}{{ ui.budgetbar(b) }}{% endfor %}
+    {% else %}<div class="empty">No budgets set yet.</div>{% endif %}
+  </section>
+
+  <section style="--i:4">
+    <div class="shead"><span class="st">Subscriptions</span><span class="sr">₹{{ subs_total|inr }}/mo</span></div>
+    {% if subs %}<div class="list">
+      {% for s in subs[:6] %}
+      <div class="row">{{ ui.monogram(s.name) }}
+        <div class="rmid"><div class="nm">{{ s.name }}</div>
+          <div class="mt">{% if s.cycle == 'yearly' %}yearly · {{ MON[s.renewal_month|int] if s.renewal_month }} {{ s.renewal_day }}{% else %}renews {{ s.renewal_day }}{{ 'st' if s.renewal_day==1 else 'nd' if s.renewal_day==2 else 'rd' if s.renewal_day==3 else 'th' }}{% endif %}</div></div>
+        <div class="tr"><span class="amt">₹{{ s.amount|inr }}{{ '/yr' if s.cycle == 'yearly' else '' }}</span></div>
+      </div>
+      {% endfor %}
+    </div>{% else %}<div class="empty">No subscriptions added.</div>{% endif %}
+  </section>
+
+  <section style="--i:5">
+    <div class="shead"><span class="st">Lending ledger</span><a class="sr" href="/lending">open ›</a></div>
+    {% if lending %}<div class="list">
+      {% for l in lending %}
+      <div class="row">{{ ui.monogram(l.person) }}
+        <div class="rmid"><div class="nm">{{ l.person }}{% if l.note %} — {{ l.note }}{% endif %}</div>
+          <div class="mt">{{ l.direction }} {{ l.date[8:10] }} {{ MON[l.date[5:7]|int] }}</div></div>
+        <div class="tr">
+          {% if l.direction == 'lent' %}<span class="amt pos">+₹{{ l.amount|inr }}</span><span class="chip owed">owed</span>
+          {% else %}<span class="amt neg">−₹{{ l.amount|inr }}</span><span class="chip today">you owe</span>{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>{% else %}<div class="empty">No open lending entries.</div>{% endif %}
+  </section>
+</div>
+{% endblock %}

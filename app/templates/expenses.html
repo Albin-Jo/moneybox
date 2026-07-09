@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% import "_icons.html" as ic %}
+{% block title %}Expenses · moneybox{% endblock %}
+{% block content %}
+
+<div class="pagebar">
+  <div>
+    <h2>Expenses <span class="sub">₹{{ total|inr }} · {{ rows|length }} entries</span></h2>
+  </div>
+  <form method="get" action="/expenses" class="filters">
+    <input type="month" name="month" value="{{ month }}" onchange="this.form.submit()">
+    <select name="category" onchange="this.form.submit()">
+      <option value="">All categories</option>
+      {% for c in categories %}<option {{ 'selected' if c == f_category }}>{{ c }}</option>{% endfor %}
+    </select>
+    <select name="method" onchange="this.form.submit()">
+      <option value="">All methods</option>
+      {% for m in methods %}<option {{ 'selected' if m == f_method }}>{{ m }}</option>{% endfor %}
+    </select>
+    <input name="q" placeholder="Search (Enter)" value="{{ f_q }}" onchange="this.form.submit()">
+    <a class="btn ghost sm" href="/export/expenses.csv?month={{ month }}">{{ ic.icon('download') }} Export CSV</a>
+  </form>
+</div>
+
+<div class="panel">
+  {% if rows %}
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Description</th>
+        <th>Category</th>
+        <th>Method</th>
+        <th class="r">Amount</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for e in rows %}
+    <tr>
+      <td class="num">{{ e.date }}</td>
+      <td>
+        {{ e.description }}
+        {% if e.auto %}{{ ui.chip('AUTO', 'tea') }}{% endif %}
+        {% if e.notes %}<div class="muted small">{{ e.notes }}</div>{% endif %}
+      </td>
+      <td><span class="pill">{{ e.category }}</span></td>
+      <td>
+        <span class="pill">{{ e.method }}{% if e.card_id %} · {{ card_names.get(e.card_id, '?') }}{% endif %}</span>
+      </td>
+      <td class="r num">₹{{ e.amount|inr }}</td>
+      <td class="r" style="white-space:nowrap">
+        <button class="iconbtn" aria-label="Edit" onclick="document.getElementById('edit-{{ e.id }}').showModal()">{{ ic.icon('edit') }}</button>
+        <form class="inline" method="post" action="/expenses/{{ e.id }}/delete"
+              onsubmit="return confirm('Delete this expense?')">
+          <button class="iconbtn danger" aria-label="Delete">{{ ic.icon('trash') }}</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">No expenses match. Change the filters, or add one with "+ Expense".</div>
+  {% endif %}
+</div>
+
+{% for e in rows %}
+<dialog id="edit-{{ e.id }}">
+  <form method="post" action="/expenses/{{ e.id }}/update">
+    <h3>Edit expense</h3>
+    <div class="body">
+      <div class="frow">
+        <div><label>Amount (₹)</label><input name="amount" type="number" step="0.01" min="0" value="{{ e.amount }}" required></div>
+        <div><label>Date</label><input name="date" type="date" value="{{ e.date }}" required></div>
+      </div>
+      <div><label>Description</label><input name="description" value="{{ e.description }}" required></div>
+      <div class="frow">
+        <div><label>Category</label>
+          <select name="category">
+            {% for c in categories %}<option {{ 'selected' if c == e.category }}>{{ c }}</option>{% endfor %}
+          </select>
+        </div>
+        <div><label>Method</label>
+          <select name="method">
+            {% for m in methods %}<option {{ 'selected' if m == e.method }}>{{ m }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <div><label>Card (if method is Card)</label>
+        <select name="card_id">
+          <option value="">—</option>
+          {% for c in cards_list %}<option value="{{ c.id }}" {{ 'selected' if c.id == e.card_id }}>{{ c.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div><label>Notes</label><input name="notes" value="{{ e.notes or '' }}"></div>
+    </div>
+    <div class="foot">
+      <button type="button" class="btn ghost" onclick="this.closest('dialog').close()">Cancel</button>
+      <button class="btn primary">Save changes</button>
+    </div>
+  </form>
+</dialog>
+{% endfor %}
+
+<div class="panel mt">
+  <h3>Recurring expenses <span style="text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted)">auto-logged each month when you open the app</span></h3>
+  {% if recurring %}
+  <table>
+    <thead>
+      <tr>
+        <th>Description</th>
+        <th>Category</th>
+        <th>Day of month</th>
+        <th class="r">Amount</th>
+        <th>Status</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in recurring %}
+    <tr>
+      <td>{{ r.description }}</td>
+      <td><span class="pill">{{ r.category }}</span></td>
+      <td class="num">{{ r.day_of_month }}</td>
+      <td class="r num">₹{{ r.amount|inr }}</td>
+      <td>{{ ui.chip('ACTIVE' if r.active else 'PAUSED', 'ok' if r.active else 'bad') }}</td>
+      <td class="r" style="white-space:nowrap">
+        <form class="inline" method="post" action="/recurring/{{ r.id }}/toggle">
+          <button class="btn ghost sm">{{ 'Pause' if r.active else 'Resume' }}</button>
+        </form>
+        <form class="inline" method="post" action="/recurring/{{ r.id }}/delete"
+              onsubmit="return confirm('Delete this recurring expense?')">
+          <button class="btn danger sm">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  <div class="pad">
+    <form method="post" action="/recurring/add" class="frow">
+      <div><label>Description</label><input name="description" placeholder="Rent" required></div>
+      <div><label>Amount (₹)</label><input name="amount" type="number" step="0.01" min="0" required></div>
+      <div><label>Category</label>
+        <select name="category">{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select>
+      </div>
+      <div><label>Method</label>
+        <select name="method">{% for m in methods %}<option>{{ m }}</option>{% endfor %}</select>
+      </div>
+      <div><label>Day of month</label><input name="day_of_month" type="number" min="1" max="31" required></div>
+      <div style="flex:0"><button class="btn primary">{{ ic.icon('plus') }} Add recurring</button></div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}

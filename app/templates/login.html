@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Unlock — moneybox</title>
+<script>
+/* no-flash theme bootstrap: set data-theme before paint */
+(function(){try{var t=localStorage.getItem('mb-theme');if(!t){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();
+</script>
+<link rel="stylesheet" href="/static/fonts.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="auth-wrap">
+  <div class="auth">
+    <div class="brand"><span class="mark"></span> moneybox</div>
+    <h1>moneybox is locked</h1>
+    <p>Enter your PIN to open your finances.</p>
+    {% if error %}<div class="error">{{ error }}</div>{% endif %}
+    <form method="post" action="/login" class="body">
+      <div><label>PIN</label><input name="pin" type="password" required autofocus autocomplete="current-password"></div>
+      <button class="btn primary" style="width:100%">Unlock</button>
+    </form>
+  </div>
+</div>
+</body>
+</html>

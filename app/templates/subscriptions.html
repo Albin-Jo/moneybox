@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% import "_icons.html" as ic %}
+{% block title %}Subscriptions · moneybox{% endblock %}
+{% block main_class %}flush{% endblock %}
+{% block content %}
+
+<div class="metabar">
+  <div class="t">Subscriptions <span>{{ active_count }} active</span></div>
+</div>
+
+<div class="kpistrip k3">
+  <div style="--i:0">
+    <div class="klbl">Monthly</div>
+    <div class="kval">₹{{ monthly|inr }}</div>
+    <div class="kfoot">recurring spend / month</div>
+  </div>
+  <div style="--i:1">
+    <div class="klbl">Yearly</div>
+    <div class="kval">₹{{ annual|inr }}</div>
+    <div class="kfoot">what streaming really costs per year</div>
+  </div>
+  <div style="--i:2">
+    <div class="klbl">Active</div>
+    <div class="kval">{{ active_count }}</div>
+    <div class="kfoot">renewals auto-logged on open</div>
+  </div>
+</div>
+
+<div class="panes">
+  <section style="--i:0;grid-column:1 / -1">
+    <div class="shead">
+      <span class="st">Subscriptions</span>
+    </div>
+    {% if items %}
+    <div class="list">
+      {% for i in items %}
+      <div class="row">
+        {{ ui.monogram(i.sub.name) }}
+        <div class="rmid">
+          <div class="nm">{{ i.sub.name }}
+            {{ ui.chip('YEARLY' if i.yearly else 'MONTHLY', 'tea' if i.yearly else '') }}
+            {% if not i.sub.active %} <span class="muted small">paused</span>{% endif %}</div>
+          <div class="mt">
+            {% if i.next %}renews {{ i.next.strftime('%d %b %Y' if i.yearly else '%d %b') }}{% else %}no next renewal{% endif %}
+            <span class="dotsep"></span>
+            {{ i.sub.method }}
+            <span class="dotsep"></span>
+            ₹{{ i.monthly|inr }}/mo · ₹{{ i.annual|inr }}/yr
+          </div>
+        </div>
+        <div class="tr">
+          <span class="amt">₹{{ i.sub.amount|inr }}{{ '/yr' if i.yearly else '' }}</span>
+          <div class="rowact">
+            {% if i.hike %}{{ ui.chip('+%d%%'|format(i.hike.pct), 'bad') }}{% endif %}
+            {{ ui.sparkbars(i.spark, on=1) }}
+            <button class="iconbtn" aria-label="Update price" title="Update price" onclick="document.getElementById('price-{{ i.sub.id }}').showModal()">₹</button>
+            <form class="inline" method="post" action="/subscriptions/{{ i.sub.id }}/toggle">
+              <button class="btn ghost sm">{{ 'Cancel' if i.sub.active else 'Reactivate' }}</button>
+            </form>
+            <form class="inline" method="post" action="/subscriptions/{{ i.sub.id }}/delete" onsubmit="return confirm('Delete this subscription?')">
+              <button class="iconbtn danger" aria-label="Delete">{{ ic.icon('trash') }}</button>
+            </form>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty">Add Netflix, Hotstar, Spotify... and moneybox will log each renewal automatically and warn you about price hikes.</div>
+    {% endif %}
+  </section>
+</div>
+
+{% for i in items %}
+<dialog id="price-{{ i.sub.id }}">
+  <form method="post" action="/subscriptions/{{ i.sub.id }}/price">
+    <h3>Update price — {{ i.sub.name }}</h3>
+    <div class="body">
+      <div>
+        <label>New {{ 'yearly' if i.yearly else 'monthly' }} price (&#8377;)</label>
+        <input name="amount" type="number" step="0.01" min="0" value="{{ i.sub.amount }}" required>
+      </div>
+      <div class="muted small">Price history is kept — hikes show up in the list.</div>
+    </div>
+    <div class="foot">
+      <button type="button" class="btn ghost" onclick="this.closest('dialog').close()">Cancel</button>
+      <button class="btn primary">Save price</button>
+    </div>
+  </form>
+</dialog>
+{% endfor %}
+
+<div style="padding:18px 20px">
+  <div class="panel">
+    <h3>Add a subscription</h3>
+    <div class="pad">
+      {% set SMON = ['','January','February','March','April','May','June','July','August','September','October','November','December'] %}
+      <form method="post" action="/subscriptions/add" class="frow">
+        <div><label>Service</label><input name="name" placeholder="Netflix" required></div>
+        <div><label>Billing</label>
+          <select name="cycle" id="sub-cycle" onchange="document.getElementById('sub-rmonth').style.display=this.value==='yearly'?'block':'none'">
+            <option value="monthly">Monthly</option>
+            <option value="yearly">Yearly</option>
+          </select>
+        </div>
+        <div><label>Price (&#8377;)</label><input name="amount" type="number" step="0.01" min="0" required>
+          <div class="muted small" style="margin-top:4px;text-transform:none;letter-spacing:0">per month, or the whole-year price if yearly</div>
+        </div>
+        <div id="sub-rmonth" style="display:none"><label>Renewal month (yearly)</label>
+          <select name="renewal_month">
+            {% for n in range(1, 13) %}<option value="{{ n }}" {{ 'selected' if n == today[5:7]|int }}>{{ SMON[n] }}</option>{% endfor %}
+          </select>
+        </div>
+        <div><label>Renewal day</label><input name="renewal_day" type="number" min="1" max="31" required></div>
+        <div><label>Paid via</label>
+          <select name="method">{% for m in methods %}<option {{ 'selected' if m=='Card' }}>{{ m }}</option>{% endfor %}</select>
+        </div>
+        <div><label>Card (optional)</label>
+          <select name="card_id"><option value="">—</option>{% for c in cards_list %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+        </div>
+        <div style="flex:0">
+          <label style="display:flex;gap:6px;align-items:center;text-transform:none">
+            <input type="checkbox" name="auto_log" value="1" checked style="width:auto"> auto-log renewals
+          </label>
+          <button class="btn primary" style="margin-top:8px">Add subscription</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

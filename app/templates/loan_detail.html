@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% import "_icons.html" as ic %}
+{% block title %}{{ loan.name }} · moneybox{% endblock %}
+{% block main_class %}flush{% endblock %}
+{% block content %}
+
+<div class="metabar">
+  <div class="t">{{ loan.name }} <span>{{ loan.lender }}</span></div>
+  <div class="health">
+    <b><span class="d tea"></span> {{ loan.annual_rate }}% p.a.</b>
+    {% if loan.closed %}{{ ui.chip('closed', 'info') }}{% endif %}
+    <a class="btn ghost sm" href="/loans">‹ all loans</a>
+  </div>
+</div>
+
+<div class="kpistrip k4">
+  <div style="--i:0">
+    <div class="klbl">Outstanding</div>
+    <div class="kval num">₹{{ s.outstanding|inr }}</div>
+    <div class="kfoot">remaining balance</div>
+  </div>
+  <div style="--i:1">
+    <div class="klbl">EMI</div>
+    <div class="kval num">₹{{ loan.emi|inr }}</div>
+    <div class="kfoot">per month</div>
+  </div>
+  <div style="--i:2">
+    <div class="klbl">Progress</div>
+    <div class="kval num">{{ s.paid_count }}/{{ s.total_count }}</div>
+    {{ ui.miniprog(s.progress_pct) }}
+  </div>
+  <div style="--i:3">
+    <div class="klbl">Total interest</div>
+    <div class="kval num">₹{{ s.total_interest|inr_short }}</div>
+    <div class="kfoot">full term cost</div>
+  </div>
+</div>
+
+<div style="padding:20px">
+  <div class="panel">
+    <h3>
+      <span style="display:inline-flex;align-items:center;gap:8px">Amortization schedule</span>
+      <span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;text-transform:none;letter-spacing:0">
+        <form class="inline" method="post" action="/loans/{{ loan.id }}/mark_paid_through" style="display:inline-flex;align-items:center;gap:6px">
+          <label style="text-transform:none;letter-spacing:0;font-size:11px;color:var(--muted);margin:0">Mark paid through</label>
+          <input type="date" name="through_date" value="{{ today }}" required style="width:auto;padding:4px 8px">
+          <button class="btn ghost sm">Apply</button>
+        </form>
+        <form class="inline" method="post" action="/loans/{{ loan.id }}/close"
+              onsubmit="return confirm('{{ 'Reopen this loan? It will count towards current outstanding again.' if loan.closed else 'Mark this loan closed? It stays in your history but is left out of current outstanding, dues and the calendar.' }}')">
+          <button class="btn ghost sm">{{ 'Reopen' if loan.closed else 'Close loan' }}</button>
+        </form>
+        <form class="inline" method="post" action="/loans/{{ loan.id }}/delete" onsubmit="return confirm('Delete this loan and its schedule?')">
+          <button class="iconbtn danger" aria-label="Delete loan">{{ ic.icon('trash') }}</button>
+        </form>
+      </span>
+    </h3>
+    <div class="muted small" style="padding:10px 18px 0">
+      "Mark paid through" back-fills an old loan: every EMI due on or before that date is marked paid, dated to its own month, and <b>no expenses are logged</b>.
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Due date</th>
+          <th class="r">EMI</th>
+          <th class="r">Interest</th>
+          <th class="r">Principal</th>
+          <th class="r">Balance after</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for p in loan.schedule %}
+      <tr>
+        <td class="num">{{ p.n }}</td>
+        <td class="num">{{ p.due_date }}</td>
+        <td class="r num">₹{{ (p.interest + p.principal)|inr }}</td>
+        <td class="r num">₹{{ p.interest|inr }}</td>
+        <td class="r num">₹{{ p.principal|inr }}</td>
+        <td class="r num">₹{{ p.balance|inr }}</td>
+        <td>
+          {% if p.paid %}
+            {{ ui.chip('paid', 'ok') }}
+            {% if p.paid_date %}<span class="muted small num" style="margin-left:4px">{{ p.paid_date }}</span>{% endif %}
+          {% elif p.due_date < today %}
+            {{ ui.chip('overdue', 'bad') }}
+          {% else %}
+            {{ ui.chip('upcoming', 'info') }}
+          {% endif %}
+        </td>
+        <td class="r">
+          {% if not p.paid %}
+          <form class="inline" method="post" action="/loans/{{ loan.id }}/pay/{{ p.n }}">
+            <label style="display:inline-flex;align-items:center;gap:5px;text-transform:none;letter-spacing:0;font-size:12px;color:var(--muted);margin-bottom:0;margin-right:6px;cursor:pointer">
+              <input type="checkbox" name="log_expense" value="1" style="width:auto" checked> log expense
+            </label>
+            <button class="btn sm primary" aria-label="Mark paid">{{ ic.icon('check') }} Mark paid</button>
+          </form>
+          {% else %}
+          <form class="inline" method="post" action="/loans/{{ loan.id }}/unpay/{{ p.n }}">
+            <button class="btn ghost sm" aria-label="Undo payment">{{ ic.icon('undo') }} Undo</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

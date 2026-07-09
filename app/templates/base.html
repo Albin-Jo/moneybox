@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}moneybox{% endblock %}</title>
+<script>
+/* no-flash theme bootstrap: set data-theme before paint */
+(function(){try{var t=localStorage.getItem('mb-theme');if(!t){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();
+</script>
+<link rel="stylesheet" href="/static/fonts.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="/"><span class="mark"></span> moneybox</a>
+  {% set chev %}<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>{% endset %}
+  <nav>
+    <a href="/" class="{{ 'active' if active=='dashboard' }}">Overview</a>
+    <a href="/income" class="{{ 'active' if active=='income' }}">Income</a>
+    <div class="navgroup">
+      <button type="button" class="navtop {{ 'active' if active in ('expenses','loans','loan_detail','cards','subscriptions','budgets') }}" aria-haspopup="true" aria-expanded="false">Spending{{ chev }}</button>
+      <div class="navmenu" role="menu">
+        <a role="menuitem" href="/expenses" class="{{ 'active' if active=='expenses' }}">Expenses</a>
+        <a role="menuitem" href="/loans" class="{{ 'active' if active in ('loans','loan_detail') }}">Loans</a>
+        <a role="menuitem" href="/cards" class="{{ 'active' if active=='cards' }}">Cards</a>
+        <a role="menuitem" href="/subscriptions" class="{{ 'active' if active=='subscriptions' }}">Subscriptions</a>
+        <a role="menuitem" href="/budgets" class="{{ 'active' if active=='budgets' }}">Budgets</a>
+      </div>
+    </div>
+    <div class="navgroup">
+      <button type="button" class="navtop {{ 'active' if active in ('wealth','lending','chits','chit_detail') }}" aria-haspopup="true" aria-expanded="false">Wealth{{ chev }}</button>
+      <div class="navmenu" role="menu">
+        <a role="menuitem" href="/wealth" class="{{ 'active' if active=='wealth' }}">Net worth</a>
+        <a role="menuitem" href="/lending" class="{{ 'active' if active=='lending' }}">Lending</a>
+        <a role="menuitem" href="/chits" class="{{ 'active' if active in ('chits','chit_detail') }}">Chits</a>
+      </div>
+    </div>
+    <div class="navgroup">
+      <button type="button" class="navtop {{ 'active' if active in ('calendar','reports','import') }}" aria-haspopup="true" aria-expanded="false">Tools{{ chev }}</button>
+      <div class="navmenu" role="menu">
+        <a role="menuitem" href="/calendar" class="{{ 'active' if active=='calendar' }}">Calendar</a>
+        <a role="menuitem" href="/reports" class="{{ 'active' if active=='reports' }}">Reports</a>
+        <a role="menuitem" href="/import" class="{{ 'active' if active=='import' }}">Import</a>
+      </div>
+    </div>
+    <a href="/settings" class="{{ 'active' if active=='settings_page' }}">Settings</a>
+  </nav>
+  <div class="hdr-right">
+    <div class="seg" role="group" aria-label="Theme">
+      <button type="button" data-set-theme="dark" aria-label="Dark theme" aria-pressed="false">Dark</button>
+      <button type="button" data-set-theme="light" aria-label="Light theme" aria-pressed="false">Light</button>
+    </div>
+    <span class="status"><span class="live"></span> local</span>
+    <span class="lock">{{ settings.get('name','') }} · <form method="post" action="/logout"><button type="submit">lock</button></form></span>
+    <button class="btn primary" onclick="document.getElementById('quickadd').showModal()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Expense
+    </button>
+  </div>
+</header>
+<main class="{% block main_class %}{% endblock %}">
+{% block content %}{% endblock %}
+<footer>local-only · data in ./data · auto-backup on save</footer>
+</main>
+
+<dialog id="quickadd">
+  <form method="post" action="/expenses/add">
+    <h3>Add expense</h3>
+    <div class="body">
+      <div class="frow">
+        <div><label>Amount (₹)</label><input name="amount" type="number" step="0.01" min="0" required autofocus></div>
+        <div><label>Date</label><input name="date" type="date" value="{{ today }}" required></div>
+      </div>
+      <div><label>Description</label><input name="description" required placeholder="e.g. Swiggy dinner"></div>
+      <div class="frow">
+        <div><label>Category</label>
+          <select name="category">{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select></div>
+        <div><label>Method</label>
+          <select name="method" id="qa-method" onchange="document.getElementById('qa-card').style.display=this.value==='Card'?'block':'none'">
+            {% for m in methods %}<option>{{ m }}</option>{% endfor %}
+          </select></div>
+      </div>
+      <div id="qa-card" style="display:none"><label>Card</label>
+        <select name="card_id"><option value="">—</option>{% for c in cards_list %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></div>
+      <div><label>Notes (optional)</label><input name="notes"></div>
+      <input type="hidden" name="next_url" value="{{ request.url.path }}">
+    </div>
+    <div class="foot">
+      <button type="button" class="btn ghost" onclick="document.getElementById('quickadd').close()">Cancel</button>
+      <button class="btn primary">Save expense</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+/* theme toggle wiring */
+(function(){
+  var root=document.documentElement;
+  function sync(){document.querySelectorAll('[data-set-theme]').forEach(function(b){var on=b.getAttribute('data-set-theme')===root.getAttribute('data-theme');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');});}
+  document.querySelectorAll('[data-set-theme]').forEach(function(b){
+    b.addEventListener('click',function(){var t=b.getAttribute('data-set-theme');root.setAttribute('data-theme',t);try{localStorage.setItem('mb-theme',t);}catch(e){}sync();});
+  });
+  sync();
+})();
+/* grouped-nav dropdown menus: one open at a time, close on outside-click / Esc */
+(function(){
+  var groups=Array.prototype.slice.call(document.querySelectorAll('.navgroup'));
+  function closeAll(except){groups.forEach(function(g){if(g!==except){g.classList.remove('open');g.querySelector('.navtop').setAttribute('aria-expanded','false');}});}
+  groups.forEach(function(g){
+    var btn=g.querySelector('.navtop');
+    btn.addEventListener('click',function(e){
+      e.stopPropagation();
+      closeAll(g);
+      var open=g.classList.toggle('open');
+      btn.setAttribute('aria-expanded',open?'true':'false');
+    });
+  });
+  document.addEventListener('click',function(){closeAll(null);});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeAll(null);}});
+})();
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% import "_icons.html" as ic %}
+{% block title %}Loans · moneybox{% endblock %}
+{% block main_class %}flush{% endblock %}
+{% block content %}
+{% set active_items = items|rejectattr('loan.closed')|list %}
+{% set closed_count = items|length - active_items|length %}
+
+<div class="metabar">
+  <div class="t">Loans <span>EMIs &amp; amortization</span></div>
+  <div class="health">
+    <b><span class="d {{ 'red' if active_items|selectattr('s.overdue')|list else 'green' }}"></span> {{ active_items|length }} active loan{{ 's' if active_items|length != 1 }}</b>
+    <b><span class="d tea"></span> ₹{{ total_out|inr }} outstanding</b>
+    {% if closed_count %}<b><span class="d"></span> {{ closed_count }} closed</b>{% endif %}
+  </div>
+</div>
+
+<div class="kpistrip k2">
+  <div style="--i:0">
+    <div class="klbl">Total outstanding</div>
+    <div class="kval num">₹{{ total_out|inr }}</div>
+    <div class="kfoot">across {{ active_items|length }} active loan{{ 's' if active_items|length != 1 }}</div>
+  </div>
+  <div style="--i:1">
+    <div class="klbl">Overdue</div>
+    {% set ov_count = active_items|selectattr('s.overdue')|list|length %}
+    <div class="kval num">{{ ov_count }}</div>
+    <div class="kfoot">{{ 'all clear' if not ov_count else 'loan' ~ ('s' if ov_count != 1) ~ ' with missed EMIs' }}</div>
+  </div>
+</div>
+
+<div class="panes" style="grid-template-columns: repeat(auto-fill, minmax(340px, 1fr))">
+{% for i in items %}
+  <section style="--i:{{ loop.index0 }}">
+    <div class="shead">
+      <span class="st">
+        {{ ui.monogram(i.loan.name) }}
+        {{ i.loan.name }}
+      </span>
+      <div style="display:flex;align-items:center;gap:6px">
+        {% if i.loan.closed %}{{ ui.chip('closed', 'info') }}{% elif i.s.overdue %}{{ ui.chip('overdue', 'bad') }}{% endif %}
+        <a href="/loans/{{ i.loan.id }}" class="btn ghost sm">Schedule</a>
+        <form class="inline" method="post" action="/loans/{{ i.loan.id }}/delete" onsubmit="return confirm('Delete this loan and its schedule?')">
+          <button class="iconbtn danger" aria-label="Delete loan">{{ ic.icon('trash') }}</button>
+        </form>
+      </div>
+    </div>
+    <div class="pad">
+      <div class="muted small" style="margin-bottom:14px;font-family:'JetBrains Mono',monospace">{{ i.loan.lender }} · {{ i.loan.annual_rate }}% p.a.</div>
+      <div class="frow" style="gap:20px;margin-bottom:14px">
+        <div>
+          <div class="klbl" style="margin-bottom:6px">Outstanding</div>
+          <div class="kval num" style="font-size:22px">₹{{ i.s.outstanding|inr }}</div>
+        </div>
+        <div>
+          <div class="klbl" style="margin-bottom:6px">EMI</div>
+          <div class="kval num" style="font-size:22px">₹{{ i.loan.emi|inr }}</div>
+        </div>
+      </div>
+      <div class="track" style="margin-bottom:8px">
+        <span style="width:{{ i.s.progress_pct }}%"></span>
+      </div>
+      <div class="kfoot" style="margin-top:0">
+        {{ i.s.paid_count }}/{{ i.s.total_count }} EMIs paid
+        {% if i.s.next_due %}
+        <span class="dotsep"></span>
+        next ₹{{ (i.s.next_due.interest + i.s.next_due.principal)|inr }} on <span class="num">{{ i.s.next_due.due_date }}</span>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+{% endfor %}
+{% if not items %}
+  <section style="--i:0;grid-column:1/-1">
+    <div class="empty">No loans yet. Add your first one below — the EMI schedule is generated automatically.</div>
+  </section>
+{% endif %}
+</div>
+
+<div style="padding:20px">
+  <div class="panel">
+    <h3>Add a loan</h3>
+    <div class="pad">
+      {% if error %}<div class="error">{{ error }}</div>{% endif %}
+      <form method="post" action="/loans/add" class="frow">
+        <div><label>Name</label><input name="name" placeholder="Home loan" required></div>
+        <div><label>Lender</label><input name="lender" placeholder="HDFC"></div>
+        <div><label>Principal (₹)</label><input name="principal" type="number" step="0.01" min="1" required></div>
+        <div><label>Rate % p.a.</label><input name="annual_rate" type="number" step="0.01" min="0" required></div>
+        <div><label>Tenure (months)</label><input name="tenure_months" type="number" min="1" required></div>
+        <div><label>Actual EMI (₹, optional)</label><input name="emi" type="number" step="0.01" min="0" placeholder="auto"></div>
+        <div><label>First EMI date</label><input name="start_date" type="date" value="{{ today }}" required></div>
+        <div style="flex:1;min-width:220px">
+          <label style="display:inline-flex;align-items:center;gap:7px;text-transform:none;letter-spacing:0;cursor:pointer">
+            <input type="checkbox" name="closed" value="1" style="width:auto"> Already closed / historical
+          </label>
+        </div>
+        <div style="flex:0"><button class="btn primary">{{ ic.icon('plus') }} Add loan</button></div>
+      </form>
+      <div class="muted small mt">Leave <b>Actual EMI</b> blank to compute it with the standard reducing-balance formula, or enter your bank's exact EMI to match it. Tick <b>Already closed</b> for an old loan you have finished paying — it is marked fully paid, kept in your history, and logs no expenses.</div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

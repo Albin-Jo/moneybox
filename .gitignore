@@ -1,0 +1,48 @@
+# --- moneybox: never commit personal financial data ---
+# All app data (expenses, loans, cards, PIN hash, backups) lives here and is
+# recreated empty on first run by app/storage.py:init(). It must never be shared.
+data/
+
+# --- Real bank statements + extract dumps, never commit ---
+# The PDF-import spike reads real statements from docs/scratch/ and writes raw
+# dumps there. No PDF anywhere may ever be committed.
+scratch/
+*.pdf
+
+# --- Development scaffolding (kept local, not part of the public release) ---
+# Claude Code workflow config, project conventions, and the internal
+# sprint/adoption/qa/review/planning docs. These stay on the maintainer's
+# machine so tooling keeps working, but are not published.
+.claude/
+CLAUDE.md
+docs/
+
+# --- Python environment (uv-managed) ---
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- Local hook mode toggle (per-clone, not shared) ---
+.precommit-mode
+
+# --- Secrets / local env ---
+.env
+.env.*
+!.env.example
+
+# --- Build / coverage artifacts ---
+build/
+dist/
+.coverage
+htmlcov/
+*.log
+
+# --- OS / editor cruft ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

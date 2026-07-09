@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% import "_icons.html" as ic %}
+{% block title %}Settings · moneybox{% endblock %}
+{% block content %}
+
+<div class="metabar">
+  <div class="t">Settings</div>
+</div>
+
+<div style="padding:18px 20px">
+  {% if msg %}<div class="flash">{{ msg }}</div>{% endif %}
+
+  <div class="grid g2e">
+    <div>
+      <div class="panel mb">
+        <h3>Profile</h3>
+        <div class="pad">
+          <form method="post" action="/settings/name" class="frow">
+            <div><label>Display name</label><input name="name" value="{{ settings.get('name','') }}" required></div>
+            <div style="flex:0"><button class="btn primary">Save</button></div>
+          </form>
+        </div>
+      </div>
+
+      <div class="panel mb">
+        <h3>Change PIN</h3>
+        <div class="pad">
+          <form method="post" action="/settings/pin" class="frow">
+            <div><label>Current PIN</label><input name="current" type="password" required></div>
+            <div><label>New PIN</label><input name="pin" type="password" minlength="4" required></div>
+            <div><label>Confirm</label><input name="pin2" type="password" minlength="4" required></div>
+            <div style="flex:0"><button class="btn primary">Change PIN</button></div>
+          </form>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Data &amp; backups</h3>
+        <div class="pad">
+          <p class="muted small mb">Everything lives in human-readable JSON at <span class="num">{{ data_dir }}</span>. A daily backup of every changed file is written to <span class="num">data/backups/</span> automatically.</p>
+          <form method="post" action="/settings/backup" class="inline">
+            <button class="btn ghost">Back up everything now</button>
+          </form>
+          <a class="btn ghost" href="/export/expenses.csv" style="margin-left:8px">
+            {{ ic.icon('download') }} Export all expenses CSV
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel mb">
+        <h3>Categories</h3>
+        <table>
+          <tbody>
+          {% for c in categories %}
+          <tr>
+            <td>{{ c }}</td>
+            <td class="r">
+              <form class="inline" method="post" action="/settings/category/delete" onsubmit="return confirm('Remove category? Existing expenses keep it.')">
+                <input type="hidden" name="name" value="{{ c }}">
+                <button class="iconbtn danger" aria-label="Delete">{{ ic.icon('trash') }}</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        <div class="pad">
+          <form method="post" action="/settings/category/add" class="frow">
+            <div><label>New category</label><input name="name" required placeholder="e.g. Pets"></div>
+            <div style="flex:0"><button class="btn primary">Add</button></div>
+          </form>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Income sources</h3>
+        <table>
+          <tbody>
+          {% for s in income_sources %}
+          <tr>
+            <td>{{ s }}</td>
+            <td class="r">
+              <form class="inline" method="post" action="/settings/source/delete" onsubmit="return confirm('Remove source? Existing income keeps it.')">
+                <input type="hidden" name="name" value="{{ s }}">
+                <button class="iconbtn danger" aria-label="Delete">{{ ic.icon('trash') }}</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        <div class="pad">
+          <form method="post" action="/settings/source/add" class="frow">
+            <div><label>New source</label><input name="name" required placeholder="e.g. Dividends"></div>
+            <div style="flex:0"><button class="btn primary">Add</button></div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel mt">
+    <div class="pad muted small">
+      <b>Roadmap:</b> UPI screenshot auto-expense (image extraction) · month-over-month anomaly insights · Google Drive backup sync.
+    </div>
+  </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Set up moneybox</title>
+<script>
+/* no-flash theme bootstrap: set data-theme before paint */
+(function(){try{var t=localStorage.getItem('mb-theme');if(!t){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();
+</script>
+<link rel="stylesheet" href="/static/fonts.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="auth-wrap">
+  <div class="auth">
+    <div class="brand"><span class="mark"></span> moneybox</div>
+    <h1>Welcome to moneybox</h1>
+    <p>One-time setup. Your PIN protects this tool — it never leaves this laptop.</p>
+    {% if error %}<div class="error">{{ error }}</div>{% endif %}
+    <form method="post" action="/setup" class="body">
+      <div><label>Your name</label><input name="name" placeholder="Albin" required></div>
+      <div><label>Create PIN (min 4 chars)</label><input name="pin" type="password" required minlength="4" autocomplete="new-password"></div>
+      <div><label>Confirm PIN</label><input name="pin2" type="password" required minlength="4" autocomplete="new-password"></div>
+      <button class="btn primary" style="width:100%">Start using moneybox</button>
+    </form>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% import "_icons.html" as ic %}
+{% block title %}Lending · moneybox{% endblock %}
+{% block main_class %}flush{% endblock %}
+{% block content %}
+
+<div class="metabar">
+  <div class="t">Lending <span>money lent &amp; borrowed</span></div>
+</div>
+
+<div class="kpistrip k2">
+  <div style="--i:0">
+    <div class="klbl">Owed to you</div>
+    <div class="kval pos">₹{{ lent|inr }}</div>
+    <div class="kfoot">outstanding lent amount</div>
+  </div>
+  <div style="--i:1">
+    <div class="klbl">You owe</div>
+    <div class="kval neg">₹{{ borrowed|inr }}</div>
+    <div class="kfoot">outstanding borrowed amount</div>
+  </div>
+</div>
+
+<div class="panes" style="grid-template-columns:1fr 360px">
+  <section style="--i:0">
+    <div class="shead"><span class="st">Lending ledger</span></div>
+    {% if rows %}
+    <div class="list">
+      {% for x in rows %}
+      <div class="row">
+        {{ ui.monogram(x.person) }}
+        <div class="rmid">
+          <div class="nm">{{ x.person }}{% if x.note %} — {{ x.note }}{% endif %}</div>
+          <div class="mt">
+            {{ 'lent' if x.direction == 'lent' else 'borrowed' }}<span class="dotsep"></span>{{ x.date }}
+          </div>
+        </div>
+        <div class="tr">
+          {% if x.direction == 'lent' %}
+            <span class="amt pos">+₹{{ x.amount|inr }}</span>
+            {% if x.settled %}
+              {{ ui.chip('settled', 'ok') }}
+            {% else %}
+              {{ ui.chip('owed', 'owed') }}
+            {% endif %}
+          {% else %}
+            <span class="amt neg">−₹{{ x.amount|inr }}</span>
+            {% if x.settled %}
+              {{ ui.chip('settled', 'ok') }}
+            {% else %}
+              {{ ui.chip('you owe', 'today') }}
+            {% endif %}
+          {% endif %}
+          <div class="rowact">
+            <form class="inline" method="post" action="/lending/{{ x.id }}/settle">
+              <button class="iconbtn" aria-label="{{ 'Reopen' if x.settled else 'Settle' }}" title="{{ 'Reopen' if x.settled else 'Settle' }}">{{ ic.icon('undo' if x.settled else 'check') }}</button>
+            </form>
+            <form class="inline" method="post" action="/lending/{{ x.id }}/delete"
+                  onsubmit="return confirm('Delete this entry?')">
+              <button class="iconbtn danger" aria-label="Delete">{{ ic.icon('trash') }}</button>
+            </form>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty">Track money lent to friends and family — and what you've borrowed — so nothing gets awkwardly forgotten.</div>
+    {% endif %}
+  </section>
+
+  <section style="--i:1">
+    <div class="shead"><span class="st">Add an entry</span></div>
+    <div class="pad">
+      <form method="post" action="/lending/add" class="frow" style="flex-direction:column">
+        <div><label>Person</label><input name="person" required></div>
+        <div><label>Direction</label>
+          <select name="direction">
+            <option value="lent">I lent</option>
+            <option value="borrowed">I borrowed</option>
+          </select>
+        </div>
+        <div><label>Amount (₹)</label><input name="amount" type="number" step="0.01" min="0" required></div>
+        <div><label>Date</label><input name="date" type="date" value="{{ today }}" required></div>
+        <div><label>Note</label><input name="note" placeholder="optional"></div>
+        <div><button class="btn primary" style="width:100%">{{ ic.icon('plus') }} Add</button></div>
+      </form>
+    </div>
+  </section>
+</div>
+
+{% endblock %}

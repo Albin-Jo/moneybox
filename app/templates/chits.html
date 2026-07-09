@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% import "_icons.html" as ic %}
+{% block title %}Chits · moneybox{% endblock %}
+{% block main_class %}flush{% endblock %}
+{% block content %}
+
+<div class="metabar">
+  <div class="t">Chits <span>chit-fund savings &amp; payouts</span></div>
+  <div class="health">
+    <b><span class="d tea"></span> {{ active_count }} active chit{{ 's' if active_count != 1 }}</b>
+    <b><span class="d {{ 'green' if net >= 0 else 'amb' }}"></span> ₹{{ net|inr }} net {{ 'in' if net >= 0 else 'drawn' }}</b>
+  </div>
+</div>
+
+<div class="kpistrip k3">
+  <div style="--i:0">
+    <div class="klbl">Net in chits</div>
+    <div class="kval num">₹{{ net|inr }}</div>
+    <div class="kfoot">{{ 'paid in, not yet drawn' if net >= 0 else 'drawn out — you owe the rest' }} · in net worth</div>
+  </div>
+  <div style="--i:1">
+    <div class="klbl">Total paid in</div>
+    <div class="kval num">₹{{ contributed|inr }}</div>
+    <div class="kfoot">across all chits</div>
+  </div>
+  <div style="--i:2">
+    <div class="klbl">Total received</div>
+    <div class="kval num">₹{{ received|inr }}</div>
+    <div class="kfoot">payouts won so far</div>
+  </div>
+</div>
+
+<div class="panes" style="grid-template-columns: repeat(auto-fill, minmax(340px, 1fr))">
+{% for x in summaries %}
+  <section style="--i:{{ loop.index0 }}">
+    <div class="shead">
+      <span class="st">
+        {{ ui.monogram(x.chit.name) }}
+        {{ x.chit.name }}
+      </span>
+      <div style="display:flex;align-items:center;gap:6px">
+        {% if x.s.completed %}{{ ui.chip('completed', 'info') }}{% endif %}
+        <a href="/chits/{{ x.chit.id }}" class="btn ghost sm">Open</a>
+      </div>
+    </div>
+    <div class="pad">
+      <div class="muted small" style="margin-bottom:14px;font-family:'JetBrains Mono',monospace">{{ x.chit.organizer or 'chit fund' }} · ₹{{ x.chit.installment|inr }}/mo · {{ x.s.months_total }} mo</div>
+      <div class="frow" style="gap:20px;margin-bottom:14px">
+        <div>
+          <div class="klbl" style="margin-bottom:6px">Net position</div>
+          <div class="kval num" style="font-size:22px">₹{{ x.s.net|inr }}</div>
+        </div>
+        <div>
+          <div class="klbl" style="margin-bottom:6px">Received</div>
+          <div class="kval num" style="font-size:22px">₹{{ x.s.received|inr }}</div>
+        </div>
+      </div>
+      <div class="track" style="margin-bottom:8px">
+        <span style="width:{{ x.s.progress_pct }}%"></span>
+      </div>
+      <div class="kfoot" style="margin-top:0">
+        {{ x.s.months_recorded }}/{{ x.s.months_total }} months recorded
+        {% if x.s.next_month and not x.s.completed %}
+        <span class="dotsep"></span>
+        next <span class="num">{{ x.s.next_month }}</span>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+{% endfor %}
+{% if not summaries %}
+  <section style="--i:0;grid-column:1/-1">
+    <div class="empty">No chits yet. Add one below — then open it to record each month's payment and the month you win the payout.</div>
+  </section>
+{% endif %}
+</div>
+
+<div style="padding:20px">
+  <div class="panel">
+    <h3>Add a chit</h3>
+    <div class="pad">
+      <form method="post" action="/chits/add" class="frow">
+        <div><label>Name</label><input name="name" placeholder="Margadarshi 20-month" required></div>
+        <div><label>Organizer (optional)</label><input name="organizer" placeholder="Margadarshi Chits"></div>
+        <div><label>Total value (₹)</label><input name="total_value" type="number" step="0.01" min="1" required></div>
+        <div><label>Months</label><input name="months" type="number" min="1" required></div>
+        <div><label>Monthly instalment (₹)</label><input name="installment" type="number" step="0.01" min="0" required></div>
+        <div><label>Start month</label><input name="start_month" type="month" required></div>
+        <div style="flex:0"><button class="btn primary">{{ ic.icon('plus') }} Add chit</button></div>
+      </form>
+      <div class="muted small mt">The <b>instalment</b> is your nominal monthly amount; each month you record what you <b>actually</b> paid (it changes with the auction dividend). Each payment is logged as a <b>Chitty expense</b>, the payout as <b>income</b>, and the chit's net position (paid in minus drawn out) counts toward your net worth.</div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

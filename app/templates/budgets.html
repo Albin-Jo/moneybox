@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% import "_icons.html" as ic %}
+{% block title %}Budgets · moneybox{% endblock %}
+{% block content %}
+
+<div class="pagebar">
+  <h2>Budgets <span class="sub">{{ month_h }}</span></h2>
+</div>
+
+<div class="grid g2">
+  <div class="panel">
+    <h3>This month vs limits</h3>
+    <div class="pad">
+      {% if statuses %}
+        {% for b in statuses %}{{ ui.budgetbar(b) }}{% endfor %}
+      {% else %}
+        <div class="empty">No budgets yet. Set your first limit on the right.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div>
+    <div class="panel">
+      <h3>Set / update a budget</h3>
+      <div class="pad">
+        <form method="post" action="/budgets/set" class="frow">
+          <div><label>Category</label>
+            <select name="category">{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select>
+          </div>
+          <div><label>Monthly limit (₹)</label>
+            <input name="monthly_limit" type="number" step="1" min="0" required>
+          </div>
+          <div style="flex:0"><button class="btn primary">{{ ic.icon('check') }} Save</button></div>
+        </form>
+      </div>
+    </div>
+
+    {% if budgets %}
+    <div class="panel mt">
+      <h3>Manage budgets</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th class="r">Limit</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for b in budgets %}
+        <tr>
+          <td>{{ b.category }}</td>
+          <td class="r num">₹{{ b.monthly_limit|inr }}</td>
+          <td class="r">
+            <form class="inline" method="post" action="/budgets/delete">
+              <input type="hidden" name="category" value="{{ b.category }}">
+              <button class="iconbtn danger" aria-label="Delete">{{ ic.icon('trash') }}</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% endblock %}

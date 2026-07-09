@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% import "_icons.html" as ic %}
+{% block title %}Cards · moneybox{% endblock %}
+{% block main_class %}flush{% endblock %}
+{% block content %}
+
+<div class="metabar">
+  <div class="t">Credit cards <span>statements &amp; utilization</span></div>
+  <div class="health">
+    <b><span class="d {{ 'red' if items|selectattr('st.stmt_due_amount')|list else 'green' }}"></span> {{ items|length }} card{{ 's' if items|length != 1 }}</b>
+    {% set high_util = items|selectattr('st.utilization')|list|selectattr('st.utilization', 'gt', 70)|list %}
+    {% if high_util %}<b><span class="d amber"></span> {{ high_util|length }} high utilization</b>{% endif %}
+  </div>
+</div>
+
+<div class="panes" style="grid-template-columns: repeat(auto-fill, minmax(360px, 1fr))">
+{% for i in items %}
+  <section style="--i:{{ loop.index0 }}">
+    <div class="shead">
+      <span class="st">
+        {{ ui.monogram(i.card.name) }}
+        {{ i.card.name }}
+      </span>
+      <div style="display:flex;align-items:center;gap:6px">
+        {% if i.st.days_to_due is defined and i.st.stmt_due_amount > 0 %}
+          {% if i.st.days_to_due <= 0 %}
+            {{ ui.chip('today', 'today') }}
+          {% elif i.st.days_to_due <= 5 %}
+            {{ ui.chip(i.st.days_to_due|string ~ 'd', 'soon') }}
+          {% else %}
+            {{ ui.chip(i.st.days_to_due|string ~ 'd', 'ok') }}
+          {% endif %}
+        {% endif %}
+        <form class="inline" method="post" action="/cards/{{ i.card.id }}/delete" onsubmit="return confirm('Delete this card? Expenses tagged to it stay.')">
+          <button class="iconbtn danger" aria-label="Delete card">{{ ic.icon('trash') }}</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="pad">
+      <div class="muted small" style="margin-bottom:14px;font-family:'JetBrains Mono',monospace">{{ i.card.bank }} · limit ₹{{ i.card.limit|inr_short }}</div>
+
+      <div class="frow" style="gap:20px;margin-bottom:14px">
+        <div>
+          <div class="klbl" style="margin-bottom:6px">Statement due</div>
+          <div class="kval num" style="font-size:20px">₹{{ i.st.stmt_due_amount|inr }}</div>
+          <div class="kfoot" style="margin-top:6px">by {{ i.st.stmt_due.strftime('%d %b') }}</div>
+        </div>
+        <div>
+          <div class="klbl" style="margin-bottom:6px">Open spend</div>
+          <div class="kval num" style="font-size:20px">₹{{ i.st.open_spend|inr }}</div>
+          <div class="kfoot" style="margin-top:6px">this cycle</div>
+        </div>
+        <div>
+          <div class="klbl" style="margin-bottom:6px">Utilization</div>
+          <div class="kval num" style="font-size:20px">{{ i.st.utilization }}%</div>
+          <div class="kfoot" style="margin-top:6px">{{ 'healthy' if i.st.utilization < 30 else 'watch it' if i.st.utilization < 70 else 'high' }}</div>
+        </div>
+      </div>
+
+      <div class="track" style="margin-bottom:10px">
+        <span class="{{ 'over' if i.st.utilization >= 90 else 'warn' if i.st.utilization >= 70 else '' }}" style="width:{{ [i.st.utilization, 100]|min }}%"></span>
+      </div>
+
+      <div class="kfoot" style="margin-top:0;margin-bottom:14px">
+        Last stmt {{ i.st.stmt_start.strftime('%d %b') }} – {{ i.st.stmt_end.strftime('%d %b') }}
+        <span class="dotsep"></span> billed ₹{{ i.st.stmt_amount|inr }}
+        <span class="dotsep"></span> paid ₹{{ i.st.stmt_paid|inr }}
+      </div>
+
+      {{ ui.sparkbars(i.spark, on=1) }}
+
+      <div style="margin-top:14px;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
+        <form class="inline frow" method="post" action="/cards/{{ i.card.id }}/paybill" style="gap:8px">
+          <div style="min-width:140px">
+            <label>Record bill payment (₹)</label>
+            <input name="amount" type="number" step="0.01" min="0" value="{{ i.st.stmt_due_amount }}" required>
+          </div>
+          <div>
+            <label style="display:inline-flex;align-items:center;gap:5px;text-transform:none;letter-spacing:0;font-size:12px;color:var(--muted);margin-bottom:0;cursor:pointer">
+              <input type="checkbox" name="log_expense" value="1" style="width:auto" checked> log expense
+            </label>
+          </div>
+          <button class="btn sm primary">{{ ic.icon('check') }} Mark paid</button>
+        </form>
+      </div>
+    </div>
+  </section>
+{% endfor %}
+{% if not items %}
+  <section style="--i:0;grid-column:1/-1">
+    <div class="empty">No cards yet. Add one below — expenses with method "Card" can then be tagged to it and roll into its statement.</div>
+  </section>
+{% endif %}
+</div>
+
+<div style="padding:20px">
+  <div class="panel">
+    <h3>Add a card</h3>
+    <div class="pad">
+      <form method="post" action="/cards/add" class="frow">
+        <div><label>Card name</label><input name="name" placeholder="HDFC Regalia" required></div>
+        <div><label>Bank</label><input name="bank" placeholder="HDFC"></div>
+        <div><label>Credit limit (₹)</label><input name="limit" type="number" step="1" min="0" required></div>
+        <div><label>Statement day</label><input name="billing_day" type="number" min="1" max="28" required placeholder="e.g. 20"></div>
+        <div><label>Payment due day</label><input name="due_day" type="number" min="1" max="28" required placeholder="e.g. 8"></div>
+        <div style="flex:0"><button class="btn primary">{{ ic.icon('plus') }} Add card</button></div>
+      </form>
+      <div class="muted small mt">Statement day = the day your bank closes the statement each month. Card expenses in that window roll into the bill automatically.</div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

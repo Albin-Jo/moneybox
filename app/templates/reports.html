@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Reports · moneybox{% endblock %}
+{% block main_class %}flush{% endblock %}
+{% block content %}
+<div class="metabar">
+  <div class="t">Reports <span>{{ month_h }} · ₹{{ rows_total|inr }} · {{ count }} entries</span></div>
+  <form method="get" action="/reports" class="filters">
+    <input type="month" name="month" value="{{ month }}">
+    <button class="btn ghost sm">View</button>
+    <a class="btn ghost sm" href="/export/expenses.csv?month={{ month }}">Export month</a>
+    <a class="btn ghost sm" href="/export/expenses.csv">Export all</a>
+  </form>
+</div>
+
+<div class="kpistrip k4">
+  <div style="--i:0"><div class="klbl">Spent · {{ month_h }}</div><div class="kval">₹{{ rows_total|inr }}</div><div class="kfoot">{{ count }} entr{{ 'y' if count == 1 else 'ies' }}</div></div>
+  <div style="--i:1"><div class="klbl">6-month average</div><div class="kval">₹{{ avg_6|inr }}</div></div>
+  <div style="--i:2"><div class="klbl">Year {{ year }}</div><div class="kval">₹{{ year_total|inr_short }}</div></div>
+  <div style="--i:3"><div class="klbl">Subscriptions · yr</div><div class="kval">₹{{ subs_annual|inr }}</div></div>
+</div>
+
+<section style="border-bottom:1px solid var(--line);background:var(--surface)">
+  <div class="shead"><span class="st">12-month spend trend</span><span class="sr">6-mo avg ₹{{ avg_6|inr }}</span></div>
+  <div style="padding:18px 20px">
+    <div style="display:flex;align-items:flex-end;gap:8px;height:150px">
+      {% for t in trend %}
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;height:100%">
+        <span class="num muted" style="font-size:9px">{{ t.total|inr_short if t.total else '' }}</span>
+        <div style="width:100%;border-radius:4px 4px 0 0;background:{{ 'var(--accent)' if loop.last else 'var(--accent-soft)' }};height:{{ (100 * t.total / trend_max)|round if trend_max else 0 }}%;min-height:{{ '2px' if t.total else '0' }}"></div>
+        <span class="muted" style="font-size:9px">{{ t.label }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section style="border-bottom:1px solid var(--line);background:var(--surface)">
+  <div class="shead"><span class="st">Savings-rate trend · 12mo</span><span class="sr">{% if sr_avg is not none %}avg {{ sr_avg }}% kept{% else %}no income logged yet{% endif %}</span></div>
+  <div style="padding:18px 20px">
+    <div class="srtrend">
+      {% for t in sr_trend %}
+      <div class="srcol">
+        <div class="srbars" title="{{ t.label }}: {{ (t.rate ~ '% of income kept') if t.rate is not none else 'no income' }}">
+          <div class="up">{% if t.rate is not none and t.rate >= 0 %}<span class="pos" style="height:{{ (100 * t.rate / sr_scale)|round }}%"></span>{% endif %}</div>
+          <div class="dn">{% if t.rate is not none and t.rate < 0 %}<span class="neg" style="height:{{ (100 * -t.rate / sr_scale)|round }}%"></span>{% endif %}</div>
+        </div>
+        {% if t.rate is none %}
+        <span class="srval num muted">—</span>
+        {% elif t.rate >= 0 %}
+        <span class="srval num pos">{{ t.rate }}%</span>
+        {% else %}
+        <span class="srval num neg">{{ t.rate }}%</span>
+        {% endif %}
+        <span class="srlbl muted">{{ t.label }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<div class="panes">
+  <section style="--i:0">
+    <div class="shead"><span class="st">By category · {{ month_h }}</span></div>
+    {% if cats %}
+      {% for name, amt in cats %}
+      <div class="cat"><span class="name">{{ name }}</span>{{ ui.sparkbars(cat_spark.get(name, []), on=1) }}<span class="amt2">₹{{ amt|inr }}</span></div>
+      {% endfor %}
+    {% else %}<div class="empty">No expenses this month.</div>{% endif %}
+  </section>
+
+  <section style="--i:1">
+    <div class="shead"><span class="st">By payment method</span></div>
+    {% if methods %}
+    <table><tbody>
+      {% for name, amt in methods %}
+      <tr><td>{{ name }}</td><td class="r num">₹{{ amt|inr }}</td><td class="r muted num small">{{ (100 * amt / rows_total)|round if rows_total else 0 }}%</td></tr>
+      {% endfor %}
+    </tbody></table>
+    {% else %}<div class="empty">No data.</div>{% endif %}
+  </section>
+
+  <section style="--i:2">
+    <div class="shead"><span class="st">By card</span></div>
+    {% if by_card %}
+    <table><tbody>
+      {% for name, amt in by_card %}
+      <tr><td>{{ name }}</td><td class="r num">₹{{ amt|inr }}</td></tr>
+      {% endfor %}
+    </tbody></table>
+    {% else %}<div class="empty">No card-tagged expenses this month.</div>{% endif %}
+  </section>
+
+  <section style="--i:3">
+    <div class="shead"><span class="st">Year {{ year }} · top categories</span><span class="sr">₹{{ year_total|inr_short }}</span></div>
+    {% if year_cats %}
+      {% for name, amt in year_cats %}{{ ui.catbar(name, amt, year_cats[0][1]) }}{% endfor %}
+    {% else %}<div class="empty">No data this year.</div>{% endif %}
+  </section>
+
+  <section style="--i:4">
+    <div class="shead"><span class="st">Loan progress</span></div>
+    {% if loans %}
+    <div class="pad">
+      {% for i in loans %}
+      <div class="bud" style="margin:0 0 12px;padding:0">
+        <div class="top"><span>{{ i.loan.name }}</span><span class="amt3">₹{{ i.s.outstanding|inr_short }} left · {{ i.s.paid_count }}/{{ i.s.total_count }}</span></div>
+        <div class="track"><span style="width:{{ i.s.progress_pct }}%"></span></div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}<div class="empty">No loans tracked.</div>{% endif %}
+  </section>
+
+  <section style="--i:5">
+    <div class="shead"><span class="st">Subscriptions</span></div>
+    <div class="pad">
+      <div class="kval" style="font-size:20px">₹{{ subs_annual|inr }}</div>
+      <div class="kfoot" style="margin-top:8px">per year at current prices</div>
+    </div>
+  </section>
+</div>
+{% endblock %}

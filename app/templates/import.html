@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}Import · moneybox{% endblock %}
+{% block content %}
+
+<div class="metabar">
+  <div class="t">Import statement</div>
+  <div class="health">
+    <b><span class="d {{ 'green' if stage == 'done' else 'amber' if stage == 'grid' else 'blu' }}"></span>
+    {% if stage == 'upload' %}Step 1: Upload
+    {% elif stage == 'map' %}Step 2: Map columns
+    {% elif stage == 'grid' %}Step 2: Review &amp; edit
+    {% elif stage == 'done' %}Done
+    {% endif %}</b>
+  </div>
+</div>
+
+<div style="padding:18px 20px">
+
+  {% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+  {% if stage == 'upload' %}
+  <div class="panel mb">
+    <h3>Import a bank statement PDF</h3>
+    <div class="pad">
+      <p class="muted small mb">Upload a statement PDF downloaded from your net-banking. Pick the bank so we use the right layout, and type the PDF password if it has one. Next you review every row before anything is saved. Debit rows become expenses, credit rows become income; duplicates are skipped automatically.</p>
+      <form method="post" action="/import/pdf/preview" enctype="multipart/form-data" class="frow">
+        <div>
+          <label>Bank</label>
+          <select name="bank" required>
+            {% for value, label in banks %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label>PDF password <span class="muted small" style="text-transform:none;letter-spacing:0">(if any)</span></label>
+          <input type="password" name="password" autocomplete="off" placeholder="leave blank if none">
+        </div>
+        <div>
+          <label>Statement PDF</label>
+          <input type="file" name="file" accept="application/pdf,.pdf" required>
+        </div>
+        <div style="flex:0"><button class="btn primary">Upload &amp; read</button></div>
+      </form>
+      <p class="muted small mt">Scanned or photographed statements (image-only PDFs) cannot be read. Kerala Gramin and Federal Bank are tuned layouts; other banks use the generic table reader with a column-map step.</p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>Or import a CSV</h3>
+    <div class="pad">
+      <p class="muted small mb">Have a CSV export instead? Upload it here and map which columns hold the date, description and amount. CSV rows import as expenses.</p>
+      <form method="post" action="/import/preview" enctype="multipart/form-data" class="frow">
+        <div><label>CSV file</label><input type="file" name="file" accept=".csv,text/csv" required></div>
+        <div style="flex:0"><button class="btn ghost">Upload &amp; preview</button></div>
+      </form>
+    </div>
+  </div>
+
+  {% elif stage == 'map' %}
+  <div class="panel">
+    <h3>Step 2 · Map columns <span class="muted small" style="text-transform:none;letter-spacing:0;font-weight:400">{{ count }} rows found</span></h3>
+    <div class="pad">
+      <form method="post" action="{{ map_action or '/import/commit' }}">
+        <div class="frow mb">
+          <div>
+            <label>Date column</label>
+            <select name="col_date">
+              {% for h in headers %}<option value="{{ loop.index0 }}">{{ h }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label>Description column</label>
+            <select name="col_desc">
+              {% for h in headers %}<option value="{{ loop.index0 }}">{{ h }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label>Amount column</label>
+            <select name="col_amount">
+              {% for h in headers %}<option value="{{ loop.index0 }}">{{ h }}</option>{% endfor %}
+            </select>
+          </div>
+          {% if not pdf %}
+          <div>
+            <label>Default category</label>
+            <select name="default_category">
+              {% for c in categories %}<option>{{ c }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label>Default method</label>
+            <select name="default_method">
+              {% for m in methods %}<option>{{ m }}</option>{% endfor %}
+            </select>
+          </div>
+          {% endif %}
+          <div style="flex:0"><button class="btn primary">{{ 'Read rows' if pdf else 'Import rows' }}</button></div>
+        </div>
+      </form>
+      {% if pdf %}<p class="muted small mb">This bank has no tuned layout, so pick the columns. Every row starts as an expense on the next screen &mdash; flip any credits to income there.</p>{% endif %}
+      <div class="muted small mb">Preview (first 5 rows):</div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+          <tbody>{% for row in preview %}<tr>{% for c in row %}<td class="small">{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  {% elif stage == 'grid' %}
+  <style>
+    #grid td,#grid th{padding:6px 8px}
+    #grid input,#grid select{padding:6px 7px;font-size:12px}
+    #grid tr.excluded{opacity:.4}
+    #grid .amount{font-family:'JetBrains Mono',monospace;text-align:right}
+    .gridfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+    .gridsum{font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--muted)}
+  </style>
+  <div class="panel">
+    <h3>Step 2 · Review &amp; edit <span class="muted small" style="text-transform:none;letter-spacing:0;font-weight:400">{{ count }} row{{ '' if count == 1 else 's' }} read</span></h3>
+    <div class="pad">
+      {% for w in warnings %}<div class="error">{{ w }}</div>{% endfor %}
+
+      {% if count == 0 %}
+      <p class="muted small">No transactions were read from that statement. Try a different bank profile, or check the raw text below.</p>
+      <p class="mt"><a class="btn ghost" href="/import">Start over</a></p>
+      {% else %}
+      <p class="muted small mb">Fix anything wrong, set each row as an expense or income, pick a category or source, and skip junk rows. Nothing is saved until you import. Amounts show as positive; whether a row is money in or out is the Type column.</p>
+      <form method="post" action="/import/pdf/commit">
+        <div style="overflow-x:auto">
+          <table id="grid">
+            <thead><tr>
+              <th style="width:130px">Date</th>
+              <th>Description</th>
+              <th class="r" style="width:110px">Amount</th>
+              <th style="width:110px">Type</th>
+              <th style="width:150px">Category / Source</th>
+              <th style="width:100px">Import?</th>
+            </tr></thead>
+            <tbody>
+              {% for r in rows %}
+              <tr>
+                <td><input type="date" name="date" value="{{ r.date }}"></td>
+                <td><input type="text" name="description" value="{{ r.description }}"></td>
+                <td class="amount"><input type="text" name="amount" inputmode="decimal" value="{{ '%.2f'|format(r.amount) }}" class="amount"></td>
+                <td>
+                  <select name="direction">
+                    <option value="debit" {{ 'selected' if r.direction != 'credit' }}>Expense</option>
+                    <option value="credit" {{ 'selected' if r.direction == 'credit' }}>Income</option>
+                  </select>
+                </td>
+                <td>
+                  <select name="category" class="j-cat" {{ 'style=display:none' if r.direction == 'credit' }}>
+                    {% for c in categories %}<option {{ 'selected' if c == r.category }}>{{ c }}</option>{% endfor %}
+                  </select>
+                  <select name="source" class="j-src" {{ 'style=display:none' if r.direction != 'credit' }}>
+                    {% for s in income_sources %}<option {{ 'selected' if s == r.source }}>{{ s }}</option>{% endfor %}
+                  </select>
+                </td>
+                <td>
+                  <select name="exclude">
+                    <option value="0">Import</option>
+                    <option value="1">Skip</option>
+                  </select>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="gridfoot">
+          <div class="gridsum" id="sum"></div>
+          <div>
+            <a class="btn ghost" href="/import">Cancel</a>
+            <button class="btn primary" style="margin-left:6px">Import selected rows</button>
+          </div>
+        </div>
+      </form>
+      {% endif %}
+
+      {% if raw_text %}
+      <details class="mt">
+        <summary class="muted small" style="cursor:pointer">Show raw extracted text (fallback &mdash; use this if a row was dropped)</summary>
+        <pre class="small" style="white-space:pre-wrap;background:var(--raise);border:1px solid var(--line);border-radius:8px;padding:12px;margin-top:8px;max-height:340px;overflow:auto;font-family:'JetBrains Mono',monospace">{{ raw_text }}</pre>
+      </details>
+      {% endif %}
+    </div>
+  </div>
+
+  <script>
+  (function(){
+    var table = document.getElementById('grid');
+    if(!table) return;
+    function fmt(n){ return '₹' + n.toLocaleString('en-IN', {maximumFractionDigits: 2}); }
+    function refresh(){
+      var dc=0, dt=0, cc=0, ct=0;
+      table.querySelectorAll('tbody tr').forEach(function(tr){
+        var dir = tr.querySelector('[name=direction]').value;
+        var skip = tr.querySelector('[name=exclude]').value === '1';
+        var cat = tr.querySelector('.j-cat'), src = tr.querySelector('.j-src');
+        if(cat && src){ cat.style.display = (dir === 'credit') ? 'none' : ''; src.style.display = (dir === 'credit') ? '' : 'none'; }
+        tr.classList.toggle('excluded', skip);
+        if(skip) return;
+        var amt = parseFloat(tr.querySelector('[name=amount]').value) || 0;
+        if(dir === 'credit'){ cc++; ct += amt; } else { dc++; dt += amt; }
+      });
+      document.getElementById('sum').textContent =
+        dc + ' expense' + (dc===1?'':'s') + ' (' + fmt(dt) + ')  ·  ' +
+        cc + ' income (' + fmt(ct) + ')';
+    }
+    table.addEventListener('change', refresh);
+    refresh();
+  })();
+  </script>
+
+  {% elif stage == 'done' %}
+  <div class="flash">
+    <b>Import complete.</b> Added {{ added }} expense{{ '' if added == 1 else 's' }}{% if added_income %} and {{ added_income }} income row{{ '' if added_income == 1 else 's' }}{% endif %} · skipped {{ skipped_dup }} duplicate{{ '' if skipped_dup == 1 else 's' }} · {{ skipped_bad }} unreadable row{{ '' if skipped_bad == 1 else 's' }}.
+  </div>
+  <div class="panel">
+    <div class="pad">
+      <a class="btn primary" href="/expenses">Review imported expenses</a>
+      {% if added_income %}<a class="btn ghost" href="/income" style="margin-left:8px">Review imported income</a>{% endif %}
+      <a class="btn ghost" href="/import" style="margin-left:8px">Import another statement</a>
+      <p class="muted small mt">Tip: imported expenses land with a best-guess category and method &mdash; recategorize the big ones from the Expenses page for accurate reports.</p>
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+
+{% endblock %}

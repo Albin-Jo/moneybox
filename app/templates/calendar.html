@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Calendar · moneybox{% endblock %}
+{% block main_class %}flush{% endblock %}
+{% block content %}
+<div class="metabar">
+  <div class="t">Cash-flow calendar <span>{{ month_h }} · ₹{{ month_total|inr }} out · ₹{{ paydays_total|inr }} in · <b class="{{ 'pos' if net_total >= 0 else 'neg' }}">net {{ '+' if net_total >= 0 else '-' }}₹{{ net_total|abs|inr }}</b></span></div>
+  <div class="filters">
+    <a class="btn ghost sm" href="/calendar?year={{ prev.year }}&month={{ prev.month }}">‹ {{ prev.strftime('%b') }}</a>
+    <a class="btn ghost sm" href="/calendar">Today</a>
+    <a class="btn ghost sm" href="/calendar?year={{ nxt.year }}&month={{ nxt.month }}">{{ nxt.strftime('%b') }} ›</a>
+  </div>
+</div>
+
+<div style="padding:18px 20px">
+  <div class="cal">
+    {% for d in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'] %}<div class="dow">{{ d }}</div>{% endfor %}
+    {% for week in weeks %}{% for day in week %}
+      {% if day == 0 %}<div class="day blank"></div>
+      {% else %}
+      <div class="day {{ 'today' if day==now.day and month==now.month and year==now.year }}">
+        <div class="dn num">{{ day }}</div>
+        {% for p in paydays.get(day, []) %}
+        <div class="ev income" title="{{ p.name }} payday — ₹{{ p.amount|inr }}">{{ p.name }} <span class="num">+₹{{ p.amount|inr_short }}</span></div>
+        {% endfor %}
+        {% for e in events.get(day, []) %}
+        <div class="ev {{ e.kind }}" title="{{ e.name }} — ₹{{ e.amount|inr }}">{{ e.name }} <span class="num">₹{{ e.amount|inr_short }}</span></div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endfor %}{% endfor %}
+  </div>
+
+  <div class="callegend">
+    <span><i class="in"></i> payday</span>
+    <span><i style="background:var(--amber)"></i> EMI</span>
+    <span><i style="background:var(--blu)"></i> card bill</span>
+    <span><i style="background:var(--green)"></i> subscription</span>
+    <span><i style="background:var(--accent)"></i> recurring</span>
+    <span class="muted">— paydays (money in) sit above the day's outflows, so you can see salary day against the pinch points.</span>
+  </div>
+</div>
+{% endblock %}

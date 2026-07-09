@@ -1,0 +1,69 @@
+[project]
+name = "moneybox"
+version = "0.1.0"
+description = "Single-user, local-only personal finance manager (FastAPI + Jinja2, JSON storage)."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.9",
+    # PDF statement import (sprint 06). pypdf decrypts; pdfplumber extracts. pypdf
+    # pulls `cryptography`, which is what gives it AES support. `pikepdf` is a
+    # deliberate, UNINSTALLED fallback for a future bank whose cipher pypdf cannot
+    # open -- app/pdfimport.py surfaces a clear message pointing at it if that happens.
+    "pdfplumber>=0.11.10",
+    "pypdf>=6.14.2",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "pytest>=8.0",
+    "httpx>=0.28.1",
+]
+
+# moneybox is a runnable application, not a distributable library, so uv should
+# manage the environment without trying to build/install the project itself.
+[tool.uv]
+package = false
+
+# ---------------------------------------------------------------------------
+# Quality gate config. NOTE: the existing code does not pass these yet — the
+# pre-commit hook is in warn-only mode until the sprint-0 cleanup. See
+# docs/adoption/tech-debt-backlog.md.
+# ---------------------------------------------------------------------------
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = ["data", ".venv"]
+
+[tool.ruff.lint]
+# E/F = pyflakes+pycodestyle, I = import sorting, UP = pyupgrade,
+# B = bugbear, SIM = simplify. Kept to a sensible, low-noise starter set.
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's dependency-injection defaults (File/Form/Depends/Query) are function
+# calls in argument defaults by design, so B008 does not apply to them.
+extend-immutable-calls = ["fastapi.File", "fastapi.Form", "fastapi.Depends", "fastapi.Query"]
+
+[tool.mypy]
+python_version = "3.10"
+disallow_untyped_defs = true
+warn_return_any = true
+warn_unused_ignores = true
+ignore_missing_imports = true
+# The legacy root test scripts were converted to pytest under tests/ in sprint 0,
+# so only the venv and the data dir are excluded from type checking now.
+exclude = '(^|/)\.venv/|(^|/)data/'
+
+[tool.pytest.ini_options]
+# Point at a tests/ package (created during the sprint-0 pytest conversion).
+# Deliberately NOT the repo root: the current test_*.py scripts execute on
+# import and call sys.exit(), which would break pytest collection.
+testpaths = ["tests"]
+python_files = ["test_*.py"]

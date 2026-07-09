@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% import "_icons.html" as ic %}
+{% block title %}Wealth · moneybox{% endblock %}
+{% block main_class %}flush{% endblock %}
+{% block content %}
+<div class="metabar"><div class="t">Wealth <span>net worth · accounts · assets · chits · savings goals</span></div></div>
+
+<div class="kpistrip">
+  <div style="--i:0">
+    <div class="klbl">Net worth</div>
+    <div class="kval">₹{{ nw.net|inr_short }}</div>
+    {{ ui.sparkline(nw_trend|map(attribute='net')|list, gid='nww') }}
+    <div class="kfoot" title="Net worth for months before you recorded asset values and account balances is reconstructed and approximate. Loan balances are exact.">6-mo trend · early months approx</div>
+  </div>
+  <div style="--i:1">
+    <div class="klbl">Savings</div>
+    <div class="kval">₹{{ nw.accounts|inr_short }}</div>
+    <div class="kfoot">{% if ef.months_cover is not none %}{{ ef.months_cover }} mo emergency cover{% else %}across your accounts{% endif %}</div>
+  </div>
+  <div style="--i:2">
+    <div class="klbl">Assets</div>
+    <div class="kval">₹{{ nw.assets|inr_short }}</div>
+    <div class="kfoot" title="Also in net worth: ₹{{ nw.lent|inr }} lent out and ₹{{ nw.chits|inr }} net in chits (paid into chit funds minus payouts drawn). Chit payments and payouts also show as expenses and income, but only this net position counts toward net worth — so nothing is double-counted.">+₹{{ nw.lent|inr_short }} lent{% if nw.chits %} · <a class="link" href="/chits">₹{{ nw.chits|inr_short }} chits</a>{% endif %}</div>
+  </div>
+  <div style="--i:3">
+    <div class="klbl">Loan liabilities</div>
+    <div class="kval">₹{{ nw.loans|inr_short }}</div>
+  </div>
+  <div style="--i:4">
+    <div class="klbl">Borrowed</div>
+    <div class="kval">₹{{ nw.borrowed|inr_short }}</div>
+    <div class="kfoot"><a class="link" href="/lending">lending tracker ›</a></div>
+  </div>
+</div>
+
+<div style="padding:18px 20px 0">
+  <div class="panel">
+    <h3>Accounts <span style="text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted)">balances you keep updated · never auto-debited</span></h3>
+    <div class="pad" style="border-bottom:1px solid var(--line)">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:8px">
+        <span style="font-weight:600">Emergency fund{% if ef.months_cover is not none %} {{ ui.chip(ef.months_cover ~ ' months', ef.state) }}{% endif %}</span>
+        <span class="num muted small">₹{{ ef.savings|inr_short }} saved{% if ef.avg_spend %} · ₹{{ ef.avg_spend|inr_short }}/mo avg spend{% endif %}</span>
+      </div>
+      <div class="track"><span class="fill {{ 'ok' if ef.state=='ok' else 'warn' if ef.state=='warn' else 'over' if ef.state=='bad' else '' }}" style="width:{{ ef.pct }}%"></span></div>
+      {% if ef.months_cover is not none %}
+      <div class="muted small" style="margin-top:6px" title="Savings (all account balances) divided by your average monthly spend over the last 3 completed months. A healthy target is 6 months. FD and RD are included even though they are slower to access.">covers {{ ef.months_cover }} months of average spending — target {{ ef.target_months }} months</div>
+      {% else %}
+      <div class="muted small" style="margin-top:6px">Add an account and record a month or two of spending to see how long your savings would last.</div>
+      {% endif %}
+    </div>
+    {% if accounts %}
+    <table>
+      <thead><tr><th>Account</th><th>Type</th><th>Institution</th><th class="r">Balance</th><th>Updated</th><th></th></tr></thead>
+      <tbody>
+      {% for a in accounts %}
+      <tr>
+        <td>{{ a.name }}</td>
+        <td><span class="pill">{{ a.type }}</span></td>
+        <td class="muted">{{ a.institution or '—' }}</td>
+        <td class="r num">₹{{ a.balance|inr }}</td>
+        <td class="num muted">{{ a.updated }}</td>
+        <td class="r" style="white-space:nowrap">
+          <form class="inline" method="post" action="/accounts/{{ a.id }}/update" style="display:inline-flex;gap:6px;align-items:center">
+            <input name="balance" type="number" step="0.01" value="{{ a.balance }}" style="width:120px">
+            <button class="btn ghost sm">Update</button>
+          </form>
+          <form class="inline" method="post" action="/accounts/{{ a.id }}/delete" onsubmit="return confirm('Remove account?')">
+            <button class="iconbtn danger" aria-label="Remove account">{{ ic.icon('trash') }}</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<div class="empty">Add your savings, current, wallet, FD and RD balances — they count toward net worth and your emergency fund.</div>{% endif %}
+    <div class="pad" style="border-top:1px solid var(--line)">
+      <form method="post" action="/accounts/add" class="frow">
+        <div><label>Account name</label><input name="name" placeholder="HDFC savings" required></div>
+        <div><label>Type</label><select name="type">{% for t in account_types %}<option>{{ t }}</option>{% endfor %}</select></div>
+        <div><label>Institution (optional)</label><input name="institution" placeholder="HDFC Bank"></div>
+        <div><label>Balance (₹)</label><input name="balance" type="number" step="0.01" min="0" required></div>
+        <div style="flex:0"><button class="btn primary">Add account</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="grid g2e" style="padding:18px 20px">
+  <div class="panel">
+    <h3>Assets <span style="text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted)">investments &amp; valuables</span></h3>
+    {% if assets %}
+    <table>
+      <thead><tr><th>Asset</th><th class="r">Value</th><th>Updated</th><th></th></tr></thead>
+      <tbody>
+      {% for a in assets %}
+      <tr>
+        <td>{{ a.name }}</td>
+        <td class="r num">₹{{ a.value|inr }}</td>
+        <td class="num muted">{{ a.updated }}</td>
+        <td class="r" style="white-space:nowrap">
+          <form class="inline" method="post" action="/assets/{{ a.id }}/update" style="display:inline-flex;gap:6px;align-items:center">
+            <input name="value" type="number" step="0.01" value="{{ a.value }}" style="width:120px">
+            <button class="btn ghost sm">Update</button>
+          </form>
+          <form class="inline" method="post" action="/assets/{{ a.id }}/delete" onsubmit="return confirm('Remove asset?')">
+            <button class="iconbtn danger" aria-label="Remove asset">{{ ic.icon('trash') }}</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<div class="empty">Investments and valuables — mutual funds, stocks, gold, property, vehicles. Bank, wallet, FD and RD balances go under Accounts above, so they are not counted twice.</div>{% endif %}
+    <div class="pad" style="border-top:1px solid var(--line)">
+      <form method="post" action="/assets/add" class="frow">
+        <div><label>Asset name</label><input name="name" placeholder="Gold, mutual funds, car" required></div>
+        <div><label>Current value (₹)</label><input name="value" type="number" step="0.01" min="0" required></div>
+        <div style="flex:0"><button class="btn primary">Add asset</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>Savings goals</h3>
+    {% if goals %}
+    <div class="pad">
+      {% for g in goals %}
+      <div class="bud" style="margin:0 0 14px">
+        <div class="top">
+          <span>{{ g.name }}{% if g.deadline %} <span class="muted small">by {{ g.deadline }}</span>{% endif %}</span>
+          <span class="amt3">₹{{ g.saved|inr_short }} / {{ g.target|inr_short }} · {{ g.pct }}%</span>
+        </div>
+        <div class="track"><span style="width:{{ g.pct }}%"></span></div>
+        <div style="display:flex;gap:8px;align-items:flex-end;margin-top:10px">
+          <form class="inline" method="post" action="/goals/{{ g.id }}/contribute" style="display:inline-flex;gap:6px">
+            <input name="amount" type="number" step="0.01" placeholder="Add ₹" style="width:120px" required>
+            <button class="btn ghost sm">Contribute</button>
+          </form>
+          <form class="inline" method="post" action="/goals/{{ g.id }}/delete" onsubmit="return confirm('Delete goal?')">
+            <button class="btn danger sm">Delete</button>
+          </form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}<div class="empty">Emergency fund, relocation, new laptop — give your savings a target.</div>{% endif %}
+    <div class="pad" style="border-top:1px solid var(--line)">
+      <form method="post" action="/goals/add" class="frow">
+        <div><label>Goal</label><input name="name" placeholder="Emergency fund" required></div>
+        <div><label>Target (₹)</label><input name="target" type="number" step="1" min="1" required></div>
+        <div><label>Deadline (optional)</label><input name="deadline" type="date"></div>
+        <div style="flex:0"><button class="btn primary">Add goal</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

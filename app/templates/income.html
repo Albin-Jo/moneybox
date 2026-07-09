@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% import "_icons.html" as ic %}
+{% block title %}Income · moneybox{% endblock %}
+{% block content %}
+
+<div class="pagebar">
+  <div>
+    <h2>Income <span class="sub">₹{{ total|inr }} · {{ rows|length }} entries</span></h2>
+  </div>
+  <form method="get" action="/income" class="filters">
+    <input type="month" name="month" value="{{ month }}">
+    <select name="source">
+      <option value="">All sources</option>
+      {% for s in income_sources %}<option {{ 'selected' if s == f_source }}>{{ s }}</option>{% endfor %}
+    </select>
+    <input name="q" placeholder="Search" value="{{ f_q }}">
+    <button class="btn sm">{{ ic.icon('search') }} Filter</button>
+    <button type="button" class="btn primary sm" onclick="document.getElementById('addincome').showModal()">
+      {{ ic.icon('plus') }} Income
+    </button>
+  </form>
+</div>
+
+<div class="panel">
+  {% if rows %}
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Source</th>
+        <th class="r">Amount</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for i in rows %}
+    <tr>
+      <td class="num">{{ i.date }}</td>
+      <td>
+        <span class="pill">{{ i.source }}</span>
+        {% if i.auto %}{{ ui.chip('AUTO', 'tea') }}{% endif %}
+        {% if i.notes %}<div class="muted small">{{ i.notes }}</div>{% endif %}
+      </td>
+      <td class="r num pos">+₹{{ i.amount|inr }}</td>
+      <td class="r" style="white-space:nowrap">
+        <button class="iconbtn" aria-label="Edit" onclick="document.getElementById('edit-{{ i.id }}').showModal()">{{ ic.icon('edit') }}</button>
+        <form class="inline" method="post" action="/income/{{ i.id }}/delete"
+              onsubmit="return confirm('Delete this income entry?')">
+          <button class="iconbtn danger" aria-label="Delete">{{ ic.icon('trash') }}</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">No income for this month. Add one with "+ Income", or set up a recurring salary below.</div>
+  {% endif %}
+</div>
+
+{% for i in rows %}
+<dialog id="edit-{{ i.id }}">
+  <form method="post" action="/income/{{ i.id }}/update">
+    <h3>Edit income</h3>
+    <div class="body">
+      <div class="frow">
+        <div><label>Amount (₹)</label><input name="amount" type="number" step="0.01" min="0" value="{{ i.amount }}" required></div>
+        <div><label>Date</label><input name="date" type="date" value="{{ i.date }}" required></div>
+      </div>
+      <div><label>Source</label>
+        <select name="source">
+          {% for s in income_sources %}<option {{ 'selected' if s == i.source }}>{{ s }}</option>{% endfor %}
+        </select>
+      </div>
+      <div><label>Notes (optional)</label><input name="notes" value="{{ i.notes or '' }}"></div>
+    </div>
+    <div class="foot">
+      <button type="button" class="btn ghost" onclick="this.closest('dialog').close()">Cancel</button>
+      <button class="btn primary">Save changes</button>
+    </div>
+  </form>
+</dialog>
+{% endfor %}
+
+<div class="panel mt">
+  <h3>Recurring income <span style="text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted)">auto-logged each month when you open the app</span></h3>
+  {% if recurring_income %}
+  <table>
+    <thead>
+      <tr>
+        <th>Source</th>
+        <th>Note</th>
+        <th>Day of month</th>
+        <th class="r">Amount</th>
+        <th>Status</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for r in recurring_income %}
+    <tr>
+      <td><span class="pill">{{ r.source }}</span></td>
+      <td>{{ r.note or '' }}</td>
+      <td class="num">{{ r.day_of_month }}</td>
+      <td class="r num pos">+₹{{ r.amount|inr }}</td>
+      <td>{{ ui.chip('ACTIVE' if r.active else 'PAUSED', 'ok' if r.active else 'bad') }}</td>
+      <td class="r" style="white-space:nowrap">
+        <form class="inline" method="post" action="/recurring_income/{{ r.id }}/toggle">
+          <button class="btn ghost sm">{{ 'Pause' if r.active else 'Resume' }}</button>
+        </form>
+        <form class="inline" method="post" action="/recurring_income/{{ r.id }}/delete"
+              onsubmit="return confirm('Delete this recurring income?')">
+          <button class="btn danger sm">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  <div class="pad">
+    <form method="post" action="/recurring_income/add" class="frow">
+      <div><label>Source</label>
+        <select name="source">{% for s in income_sources %}<option>{{ s }}</option>{% endfor %}</select>
+      </div>
+      <div><label>Note (optional)</label><input name="note" placeholder="e.g. Acme Corp"></div>
+      <div><label>Amount (₹)</label><input name="amount" type="number" step="0.01" min="0" required></div>
+      <div><label>Day of month</label><input name="day_of_month" type="number" min="1" max="31" required></div>
+      <div style="flex:0"><button class="btn primary">{{ ic.icon('plus') }} Add recurring</button></div>
+    </form>
+  </div>
+</div>
+
+<dialog id="addincome">
+  <form method="post" action="/income/add">
+    <h3>Add income</h3>
+    <div class="body">
+      <div class="frow">
+        <div><label>Amount (₹)</label><input name="amount" type="number" step="0.01" min="0" required autofocus></div>
+        <div><label>Date</label><input name="date" type="date" value="{{ today }}" required></div>
+      </div>
+      <div><label>Source</label>
+        <select name="source">{% for s in income_sources %}<option>{{ s }}</option>{% endfor %}</select>
+      </div>
+      <div><label>Notes (optional)</label><input name="notes" placeholder="e.g. July salary"></div>
+      <input type="hidden" name="next_url" value="/income?month={{ month }}">
+    </div>
+    <div class="foot">
+      <button type="button" class="btn ghost" onclick="document.getElementById('addincome').close()">Cancel</button>
+      <button class="btn primary">Save income</button>
+    </div>
+  </form>
+</dialog>
+
+{% endblock %}

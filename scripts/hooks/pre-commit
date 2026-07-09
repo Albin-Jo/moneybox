@@ -1,0 +1,49 @@
+#!/bin/sh
+# Pre-commit quality gate for moneybox.
+# Runs the same lint / format / type / test checks as CI and blocks the commit
+# if any of them fail.
+#
+# Install (one-time, per clone), from the repo root:
+#   git config core.hooksPath scripts/hooks
+# (or copy this file to .git/hooks/pre-commit and: chmod +x .git/hooks/pre-commit)
+#
+# Emergency bypass:  git commit --no-verify
+# Works on Windows via Git Bash (git runs hooks with its bundled sh).
+
+set -u
+FAILED=0
+say() { printf '%s\n' "$*"; }
+
+run_gate() {
+  # $1 = label, rest = command
+  label="$1"; shift
+  say ""
+  say "== $label =="
+  if "$@"; then
+    say "-- PASS: $label"
+  else
+    say "-- FAIL: $label"
+    FAILED=1
+  fi
+}
+
+if ! command -v uv >/dev/null 2>&1; then
+  say "ERROR: 'uv' is not installed. Install it from https://docs.astral.sh/uv/ and run 'uv sync'."
+  exit 1
+fi
+
+# Console-script shims (ruff.exe / mypy.exe / pytest.exe) can fail to resolve
+# under 'uv run' on some Windows setups, so invoke every tool as 'python -m <tool>'.
+run_gate "ruff format check" uv run python -m ruff format --check .
+run_gate "ruff lint"         uv run python -m ruff check .
+run_gate "mypy type check"   uv run python -m mypy .
+run_gate "pytest"            uv run python -m pytest -q
+
+say ""
+if [ "$FAILED" -ne 0 ]; then
+  say ">>> COMMIT BLOCKED: quality gates failed. Fix the issues, then commit again."
+  say ">>> Emergency bypass: git commit --no-verify"
+  exit 1
+fi
+say ">>> All quality gates passed."
+exit 0

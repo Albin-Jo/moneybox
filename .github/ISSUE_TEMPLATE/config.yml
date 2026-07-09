@@ -1,0 +1,4 @@
+# Keep blank issues enabled so people can still file freeform reports.
+# After pushing, if you prefer to force use of the templates, set this to false
+# and optionally add a contact_links entry pointing at your repo's Security tab.
+blank_issues_enabled: true
