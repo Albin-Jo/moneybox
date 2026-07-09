@@ -193,7 +193,7 @@ that fails. To install the hook: `git config core.hooksPath scripts/hooks`.
 Contributions are welcome — bug fixes, new bank-statement layouts, and UI polish
 especially. Please read **[CONTRIBUTING.md](CONTRIBUTING.md)** first. The one hard
 rule: the app must stay fully offline — no cloud, AI, telemetry, or external
-services. By participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
+services.
 
 Found a security issue? Please report it privately — see [SECURITY.md](SECURITY.md).
 Do not open a public issue for vulnerabilities.
